@@ -101,7 +101,9 @@ jobs:
             test -f "devices/$DEVICE.toml"
             echo "devices=$(jq -nc --arg device "$DEVICE" '[$device]')" >> "$GITHUB_OUTPUT"
           else
-            echo "devices=$(basename -s .toml devices/*.toml | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+            # This fork is for the REDMI K90 Pro Max alone, so a build with no
+            # device named is that one phone, not every device in devices/.
+            echo 'devices=["myron"]' >> "$GITHUB_OUTPUT"
           fi
 
   recovery:
@@ -196,10 +198,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           zips=()
-          for config in devices/*.toml; do
+          # One phone in this fork; the release is its image alone.
+          for config in devices/myron.toml; do
             device=$(basename "$config" .toml)
             model=$(python3 -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["device"]["model"])' "$config")
             zip=$(ls images/skyward-"$GITHUB_REF_NAME"-"$device"-*.zip)
             zips+=("$zip#$model ($device)")
           done
-          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes "${zips[@]}" images/SHA256SUMS
+          # gh release create has no --clobber, so a tag built again replaces
+          # the release it made before instead of stopping on it.
+          gh release delete "$GITHUB_REF_NAME" --yes 2>/dev/null || true
+          gh release create "$GITHUB_REF_NAME" --title "Skyward $GITHUB_REF_NAME — REDMI K90 Pro Max (myron)" --generate-notes "${zips[@]}" images/SHA256SUMS
