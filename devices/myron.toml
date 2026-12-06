@@ -26,6 +26,19 @@ load = ["focaltech_touch_3683"]
 [touch]
 writes = [{ path = "/sys/class/touch/touch_dev/enable_touch_raw", value = "0" }]
 
+# The panel's driver puts the controller back into the mode it powers up in,
+# raw frames for Xiaomi's own touch layer, every time the panel comes back
+# from sleep, and a write of the value it already holds is ignored, so the
+# write above is never made again. The driver says when it has done it, in
+# the line where its resume ends; this reads the kernel log and, on that line,
+# puts the controller in that mode and straight back — once per wake, and
+# nothing at all while the screen stays on.
+[[service]]
+path = "/system/bin/sh"
+args = ["-c", "cat /dev/kmsg | while read -r line; do case \"$line\" in *fts_ts_resume:*Exit*) echo 1 > /sys/class/touch/touch_dev/enable_touch_raw; echo 0 > /sys/class/touch/touch_dev/enable_touch_raw; esac; done"]
+user = "root"
+groups = ["root"]
+
 # The firmware of the WLAN chip is on the modem partition, which the phone
 # mounts at /vendor/firmware_mnt and its own recovery leaves unmounted.
 [firmware]
